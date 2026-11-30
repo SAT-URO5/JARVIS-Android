@@ -1,6 +1,11 @@
 package com.jarvis.mark
 
+import android.content.ComponentName
+import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -13,6 +18,7 @@ import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import com.jarvis.mark.ai.ModelCatalog
 import com.jarvis.mark.voice.Speaker
@@ -106,6 +112,14 @@ class SettingsActivity : AppCompatActivity() {
         root.addView(choice("Speech engine", "stt_mode", listOf("auto", "system", "groq"), "auto"))
         root.addView(choice("Speech language", "stt_lang", listOf("ar-EG", "en-US"), "ar-EG"))
 
+        root.addView(title("PHONE SETUP (Huawei / Samsung)"))
+        root.addView(note("Do these once. Then press Run check to see what is still missing."))
+        root.addView(action("Run check") { showReport() })
+        root.addView(action("1. Accessibility: look at screen + phone controls") { startSafe(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
+        root.addView(action("2. Choose JARVIS as default assistant") { openAssistantSettings() })
+        root.addView(action("3. Allow running in background") { openBatterySettings() })
+        root.addView(note("Tip: also add the JARVIS tile from the quick-settings edit menu. It opens the overlay on any phone."))
+
         val test = Button(this)
         test.text = "Test voice"
         test.setOnClickListener { save(); speaker?.speak("Good evening, sir. All systems are online.") }
@@ -156,6 +170,56 @@ class SettingsActivity : AppCompatActivity() {
         savers.add { prefs.put(key, sp.selectedItem as String) }
         box.addView(sp)
         return box
+    }
+
+    private fun action(label: String, onClick: () -> Unit): Button {
+        val b = Button(this)
+        b.text = label
+        b.setOnClickListener { onClick() }
+        return b
+    }
+
+    private fun startSafe(i: Intent): Boolean = try {
+        startActivity(i); true
+    } catch (e: Exception) {
+        false
+    }
+
+    private fun showReport() {
+        val tv = TextView(this).apply {
+            text = Diagnostics.report(this@SettingsActivity)
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#0B1220"))
+            typeface = android.graphics.Typeface.MONOSPACE
+            textSize = 12f
+            setPadding(32, 32, 32, 32)
+        }
+        AlertDialog.Builder(this).setTitle("JARVIS check").setView(ScrollView(this).apply { addView(tv) })
+            .setPositiveButton("OK", null).show()
+    }
+
+    private fun openAssistantSettings() {
+        if (startSafe(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS))) return
+        if (startSafe(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))) return
+        startSafe(Intent(Settings.ACTION_SETTINGS))
+    }
+
+    private fun openBatterySettings() {
+        val vendor = Build.MANUFACTURER.lowercase()
+        if (vendor.contains("huawei") || vendor.contains("honor")) {
+            val comps = listOf(
+                ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"),
+                ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity"),
+                ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.appcontrol.activity.StartupAppControlActivity")
+            )
+            for (c in comps) if (startSafe(Intent().setComponent(c))) {
+                Toast.makeText(this, "Find JARVIS and switch on: Auto-launch, Secondary launch, Run in background (manual management).", Toast.LENGTH_LONG).show()
+                return
+            }
+        }
+        if (startSafe(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))) return
+        if (startSafe(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))) return
+        startSafe(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
     }
 
     override fun onDestroy() {

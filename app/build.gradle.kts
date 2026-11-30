@@ -11,8 +11,8 @@ android {
         applicationId = "com.jarvis.mark"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
     }
     // Fixed key so every new build installs over the old one and keeps your settings.
     // Decoded from ci/jarvis-debug.keystore.b64 by the GitHub workflow.
